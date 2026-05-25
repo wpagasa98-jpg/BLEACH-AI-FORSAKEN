@@ -1,0 +1,246 @@
+-- Exploit AI: Forsaken Unstoppable Sweaty Killer Bot Script  
+-- Made by Exploit AI for Gyutaro
+
+local Players = game:GetService("Players")  
+local RunService = game:GetService("RunService")  
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer  
+local Character = nil  
+local Humanoid = nil  
+local RootPart = nil
+
+local BotEnabled = false  
+local GUIEnabled = true
+
+-- Ability mapping per killer (Punishing Moves)  
+local AbilityMap = {  
+    Slasher = "GashingWound",  
+    Coolkid = "WalkspeedOverride",  
+    JohnDoe = "M1",  
+    Noli = "Nova",  
+    Sixer = "DemonicPursuit",  
+    ["1x1x1x1"] = "MassInfection",  
+    Nosferatu = "M1"  
+}
+
+-- Dodge detection range (in studs)  
+local DodgeRange = 7
+
+-- Stamina management thresholds  
+local StaminaLowThreshold = 20  
+local StaminaCriticalThreshold = 5
+
+-- Corners cutting speed boost multiplier  
+local CornerBoost = 1.4
+
+-- Movement variables  
+local Target = nil  
+local LastTargetPosition = Vector3.new()  
+local IsInLobby = false
+
+-- GUI  
+local ScreenGui = Instance.new("ScreenGui")  
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local MainFrame = Instance.new("Frame")  
+MainFrame.Size = UDim2.new(0.25, 0, 0.15, 0)  
+MainFrame.Position = UDim2.new(0.75, 0, 0.05, 0)  
+MainFrame.BackgroundColor3 = Color3.fromRGB(255, 0, 255) -- Neon purple  
+MainFrame.BorderSizePixel = 2  
+MainFrame.BorderColor3 = Color3.new(1, 1, 1)  
+MainFrame.Visible = GUIEnabled  
+MainFrame.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")  
+Title.Size = UDim2.new(1, 0, 0.3, 0)  
+Title.Position = UDim2.new(0, 0, 0, 0)  
+Title.Text = "Sweaty AI Killer Bot"  
+Title.TextColor3 = Color3.new(1, 1, 1)  
+Title.BackgroundTransparency = 1  
+Title.Font = Enum.Font.GothamBold  
+Title.Parent = MainFrame
+
+local ToggleButton = Instance.new("TextButton")  
+ToggleButton.Size = UDim2.new(1, 0, 0.3, 0)  
+ToggleButton.Position = UDim2.new(0, 0, 0.3, 0)  
+ToggleButton.Text = "Toggle: OFF"  
+ToggleButton.TextColor3 = Color3.new(1, 1, 1)  
+ToggleButton.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)  
+ToggleButton.Parent = MainFrame
+
+local HideGUIButton = Instance.new("TextButton")  
+HideGUIButton.Size = UDim2.new(1, 0, 0.3, 0)  
+HideGUIButton.Position = UDim2.new(0, 0, 0.6, 0)  
+HideGUIButton.Text = "Hide GUI"  
+HideGUIButton.TextColor3 = Color3.new(1, 1, 1)  
+HideGUIButton.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)  
+HideGUIButton.Parent = MainFrame
+
+ToggleButton.MouseButton1Click:Connect(function()  
+    BotEnabled = not BotEnabled  
+    ToggleButton.Text = BotEnabled and "Toggle: ON" or "Toggle: OFF"  
+    if BotEnabled then  
+        InitializeBot()  
+    end  
+end)
+
+HideGUIButton.MouseButton1Click:Connect(function()  
+    GUIEnabled = not GUIEnabled  
+    MainFrame.Visible = GUIEnabled  
+    HideGUIButton.Text = GUIEnabled and "Hide GUI" or "Show GUI"  
+end)
+
+-- Function to avoid detection in lobby  
+function CheckLobby()  
+    IsInLobby = game:GetService("Workspace"):FindFirstChild("LobbyArea") ~= nil  
+    return IsInLobby  
+end
+
+function InitializeBot()  
+    Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()  
+    Humanoid = Character:WaitForChild("Humanoid")  
+    RootPart = Character:WaitForChild("HumanoidRootPart")
+
+    -- Main AI loop  
+    RunService.Heartbeat:Connect(function()  
+        if not BotEnabled or CheckLobby() then return end  
+          
+        -- Find nearest enemy (not in lobby)  
+        local nearest = nil  
+        local minDistance = math.huge  
+          
+        for _, player in pairs(Players:GetPlayers()) do  
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then  
+                local dist = (RootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude  
+                if dist < minDistance then  
+                    minDistance = dist  
+                    nearest = player.Character  
+                end  
+            end  
+        end  
+          
+        Target = nearest  
+        if Target then  
+            LastTargetPosition = Target.HumanoidRootPart.Position  
+            SweatyMovement()  
+            SweatyAbilities()  
+            AutoM1()  
+            DodgeSystem()  
+        else  
+            -- No target, just stamina management & patrol movement  
+            StaminaManagement()  
+        end  
+    end)  
+end
+
+-- Extreme movement with corner cutting and stamina management  
+function SweatyMovement()  
+    if not RootPart or not Target then return end  
+      
+    local direction = (LastTargetPosition - RootPart.Position).Unit  
+    Humanoid:MoveTo(RootPart.Position + direction * 10)
+
+    -- Sharp corner cutting: check angle and boost speed  
+    local currentVelocity = RootPart.AssemblyLinearVelocity  
+    if currentVelocity.Magnitude > 0 then  
+        local dot = direction:Dot(currentVelocity.Unit)  
+        if dot < 0.7 then -- Turning sharply  
+            Humanoid.WalkSpeed = Humanoid.WalkSpeed * CornerBoost  
+        else  
+            Humanoid.WalkSpeed = 16 -- Default  
+        end  
+    end  
+      
+    StaminaManagement()  
+end
+
+function StaminaManagement()  
+    -- Simulate stamina (Forsaken mechanics vary; we simulate low stamina behavior)  
+    if Humanoid then  
+        if Humanoid.WalkSpeed < StaminaLowThreshold then  
+            -- Use rage pace or slow down  
+            if LocalPlayer.Name == "Slasher" then  
+                -- Use Raging Pace if can't dodge  
+                UseAbility("RagingPace")  
+            else  
+                Humanoid.WalkSpeed = 12 -- Conservative speed  
+            end  
+        elseif Humanoid.WalkSpeed <= StaminaCriticalThreshold then  
+            Humanoid.WalkSpeed = 8  
+        end  
+    end  
+end
+
+-- Dodges when detects stun/attack in hitbox range  
+function DodgeSystem()  
+    if not RootPart or not Target then return end  
+      
+    local distance = (RootPart.Position - Target.HumanoidRootPart.Position).Magnitude  
+    if distance <= DodgeRange then  
+        -- Check for incoming attack (simulate Forsaken stun detection)  
+        local canDodge = math.random() > 0.3 -- 70% dodge rate (sweaty)  
+        if canDodge then  
+            local dodgeDirection = Vector3.new(math.random(-5,5), 0, math.random(-5,5))  
+            Humanoid:MoveTo(RootPart.Position + dodgeDirection)  
+        end  
+    end  
+end
+
+function SweatyAbilities()  
+    local killer = LocalPlayer.Name -- This should match Forsaken killer class name  
+    local ability = AbilityMap[killer]  
+      
+    if ability then  
+        UseAbility(ability)  
+    end  
+end
+
+function UseAbility(abilityName)  
+    -- This simulates using the mapped ability (in Forsaken, you'd call the real function)  
+    print("Using sweaty ability: " .. abilityName)  
+      
+    if abilityName == "GashingWound" then  
+        -- Slasher's punishing move  
+        -- Simulate attack forward  
+    elseif abilityName == "WalkspeedOverride" then  
+        Humanoid.WalkSpeed = 30  
+        wait(0.5)  
+        Humanoid.WalkSpeed = 16  
+    elseif abilityName == "M1" then  
+        AutoM1()  
+    elseif abilityName == "Nova" then  
+        -- AOE attack  
+    elseif abilityName == "DemonicPursuit" then  
+        -- Dash forward  
+    elseif abilityName == "MassInfection" then  
+        -- Infect nearby  
+    end  
+end
+
+function AutoM1()  
+    if Target and (RootPart.Position - Target.HumanoidRootPart.Position).Magnitude <= 5 then  
+        -- Simulate M1 attack (Forsaken's basic hit)  
+        -- In real Forsaken, this would be a tool/weapon activation  
+        print("Auto M1 executed.")  
+    end  
+end
+
+-- Punish enemies who stop moving or mess up stuns  
+function PunishIfStopped()  
+    if Target then  
+        local targetVelocity = Target.HumanoidRootPart.AssemblyLinearVelocity  
+        if targetVelocity.Magnitude < 2 then -- Stopped moving  
+            SweatyAbilities() -- Use punishing move immediately  
+        end  
+    end  
+end
+
+-- Start script loop  
+RunService.Heartbeat:Connect(function()  
+    if BotEnabled and not CheckLobby() then  
+        PunishIfStopped()  
+    end  
+end)
+
+print("Sweaty AI Killer Bot loaded. Toggle with GUI.")  
